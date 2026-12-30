@@ -1,0 +1,17 @@
+{
+	"fixed": {
+		"file_version": "0.1.0",
+		"product_version": "0.1.0"
+	},
+	"info": {
+		"0409": {
+			"FileVersion": "0.1.0",
+			"ProductVersion": "0.1.0",
+			"CompanyName": "Lomus",
+			"FileDescription": "SSH sessions and the coding agents running in them",
+			"LegalCopyright": "(c) 2026 Lomus",
+			"ProductName": "Lomus",
+			"Comments": "This is a comment"
+		}
+	}
+}

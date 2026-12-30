@@ -1,0 +1,52 @@
+# Settings for the .deb and .rpm packages. Written by hand: package names must
+# be lower case, so do not regenerate this with "update:build-assets".
+name: "lomus"
+arch: ${GOARCH}
+platform: "linux"
+version: "0.1.0"
+section: "net"
+priority: "optional"
+maintainer: "Lomus"
+description: "SSH sessions and the coding agents running in them"
+vendor: "Lomus"
+release: "1"
+
+contents:
+  - src: "./bin/lomus"
+    dst: "/usr/bin/lomus"
+  - src: "./build/linux/lomus.desktop"
+    dst: "/usr/share/applications/lomus.desktop"
+  - src: "./build/linux/icons/16x16.png"
+    dst: "/usr/share/icons/hicolor/16x16/apps/lomus.png"
+  - src: "./build/linux/icons/32x32.png"
+    dst: "/usr/share/icons/hicolor/32x32/apps/lomus.png"
+  - src: "./build/linux/icons/48x48.png"
+    dst: "/usr/share/icons/hicolor/48x48/apps/lomus.png"
+  - src: "./build/linux/icons/64x64.png"
+    dst: "/usr/share/icons/hicolor/64x64/apps/lomus.png"
+  - src: "./build/linux/icons/128x128.png"
+    dst: "/usr/share/icons/hicolor/128x128/apps/lomus.png"
+  - src: "./build/linux/icons/256x256.png"
+    dst: "/usr/share/icons/hicolor/256x256/apps/lomus.png"
+  - src: "./build/linux/icons/512x512.png"
+    dst: "/usr/share/icons/hicolor/512x512/apps/lomus.png"
+
+depends:
+  - libgtk-4-1
+  - libwebkitgtk-6.0-4
+  - openssh-client
+
+overrides:
+  rpm:
+    depends:
+      - gtk4
+      - webkitgtk6.0
+      - openssh-clients
+  archlinux:
+    depends:
+      - gtk4
+      - webkitgtk-6.0
+      - openssh
+
+scripts:
+  postinstall: "./build/linux/nfpm/scripts/postinstall.sh"
