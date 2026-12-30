@@ -8,6 +8,7 @@ import (
 	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/updater"
 
 	"lomus/internal/app"
 )
@@ -16,6 +17,7 @@ import (
 var assets embed.FS
 
 func main() {
+	updater.HandleHelperMode() // replacing Lomus with a new version: does not return
 	if runtime.GOOS == "darwin" {
 		// Apps opened from Finder get a bare PATH, which breaks ProxyCommand helpers.
 		os.Setenv("PATH", os.Getenv("PATH")+":/opt/homebrew/bin:/usr/local/bin")

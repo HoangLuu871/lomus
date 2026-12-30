@@ -28,6 +28,16 @@ tasks:
     cmds:
       - task: "{{.GOOS}}:package"
 
+  version:set:
+    summary: "Changes the version everywhere: wails3 task version:set VERSION=1.2.3"
+    requires: { vars: [VERSION] }
+    vars:
+      OLD: { sh: "sed -n 's/^const Version = \"\\(.*\\)\"$/\\1/p' internal/app/update.go" }
+    cmds:
+      - >-
+        perl -pi -e 's/(?<![\d.])\Q{{.OLD}}\E(?![\d.])/{{.VERSION}}/g' internal/app/update.go build/config.yml build/linux/nfpm/nfpm.yaml
+        build/darwin/Info.plist build/darwin/Info.dev.plist build/windows/info.json build/windows/nsis/wails_tools.nsh build/windows/wails.exe.manifest
+
   run:
     summary: Runs the application
     cmds:

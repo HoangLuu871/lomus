@@ -256,3 +256,19 @@ label.setting { margin: 0; }
 .setting output { width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
 .setting button { padding: 4px 10px; border: 1px solid var(--line); background: var(--raise); }
 .setting button:hover { border-color: var(--faint); }
+
+/* A new version of Lomus */
+.update { flex: none; border-top: 1px solid var(--line); padding: 8px 8px 10px 14px; }
+.update header { display: flex; align-items: center; min-height: 26px; }
+.update header span { flex: 1; font-weight: 600; }
+.update .host-error { margin: 0 6px 6px 0; }
+.update small { display: block; }
+.update progress { display: block; width: calc(100% - 6px); height: 4px; margin: 6px 0 4px; appearance: none; -webkit-appearance: none; border: 0; border-radius: 2px; background: var(--line); overflow: hidden; }
+.update progress::-webkit-progress-bar { background: var(--line); }
+.update progress::-webkit-progress-value { background: var(--working); }
+.update-actions { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.update-actions button:first-child { padding: 4px 12px; background: var(--text); color: var(--ink); font-weight: 600; }
+.text-link { color: var(--muted); }
+.text-link:hover { color: var(--text); text-decoration: underline; }
+.setting small.bad { color: var(--bad); }
+.setting button:disabled { opacity: .5; }

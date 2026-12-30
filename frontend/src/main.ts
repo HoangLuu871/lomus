@@ -9,6 +9,7 @@ import * as sidebar from "./sidebar";
 import * as tabs from "./tabs";
 import { chooser } from "./chooser";
 import { loadSettings } from "./settings";
+import * as updates from "./updates";
 import * as workspaces from "./workspaces";
 
 document.body.classList.toggle("mac", isMac);
@@ -61,5 +62,6 @@ tabs.setFilesToggle(files.toggle);
 files.setup(() => tabs.setFilesToggle(files.toggle));
 
 const load = async () => setHosts(await Go.Hosts());
+void updates.setup(document.getElementById("sidebar")!);
 void load().then(() => workspaces.setup(document.getElementById("sidebar")!));
 addEventListener("focus", () => void load()); // picks up edits to ~/.ssh/config

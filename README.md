@@ -73,6 +73,13 @@ you the first time:
   choose **Open Anyway**.
 - **Windows**: choose **More info**, then **Run anyway**.
 
+**Updates**
+
+Lomus tells you when there is a new version. Click **Update**, then **Restart**. Your
+tabs come back, and your sessions keep running meanwhile. **Settings** has
+**Check for updates**. If you installed the `.deb` or `.rpm`, Lomus opens the download
+page instead, and you install the new package the same way as the first.
+
 **What you need**
 
 - On your computer: the `ssh` command. macOS, Windows 10 and later, and most Linux
@@ -127,7 +134,9 @@ Needs Go 1.26, Node 22 and the Wails CLI:
 
 Results go to `bin/`. On GitHub, `.github/workflows/build.yml` runs the tests on every
 push to `main`, and builds all three when started by hand. A `v*` tag also publishes them as a
-release, with the notes in `docs/releases`.
+release, with the notes in `docs/releases`. To make one, write the notes, run
+`wails3 task version:set VERSION=1.2.3`, commit, and push the tag `v1.2.3`. Lomus finds
+it and offers it to its users.
 
 ## Develop
 

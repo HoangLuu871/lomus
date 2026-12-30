@@ -3,7 +3,7 @@
 name: "lomus"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.1.0"
+version: "0.2.0"
 section: "net"
 priority: "optional"
 maintainer: "Lomus"

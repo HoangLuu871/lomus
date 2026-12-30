@@ -75,6 +75,7 @@ type App struct {
 	settings   *settings
 	spaces     *workspaces
 	windows    windows
+	updates    *updates
 
 	mu    sync.Mutex
 	hosts []*host
@@ -102,6 +103,7 @@ func New(configDir, sshConfig string, emit func(string, any)) *App {
 	}
 	a := &App{emit: emit, configPath: filepath.Join(configDir, "hosts.json"), sshConfig: path, override: sshConfig,
 		secrets: sshx.NewSecrets(), settings: loadSettings(configDir), spaces: loadWorkspaces(configDir), terms: map[string]*term{}, asks: map[string]chan answer{}}
+	a.updates = newUpdates(os.Getenv("LOMUS_UPDATE_URL"), emit)
 	a.windows = windows{open: a.openWindow, focus: focusWindow}
 	if b, err := os.ReadFile(a.configPath); err == nil {
 		_ = json.Unmarshal(b, &a.saved)

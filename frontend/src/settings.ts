@@ -1,6 +1,7 @@
 import { Events } from "@wailsio/runtime";
 import * as Go from "../bindings/lomus/internal/app/app";
 import { attempt, h, isMac } from "./ui";
+import { settingsRow } from "./updates";
 
 const ZOOMS = [70, 80, 90, 100, 110, 125, 150, 175, 200];
 
@@ -47,13 +48,15 @@ export function openSettings() {
   };
   const onChange: (() => void)[] = [];
   const workspaces = h("input", { type: "checkbox", checked: !settings.hideWorkspaces, onchange: () => change({ hideWorkspaces: !workspaces.checked }) });
+  const updates = settingsRow();
   const key = isMac ? "⌘" : "Ctrl ";
-  const dialog = h("dialog", { onclose: () => { listeners.splice(listeners.indexOf(update), 1); dialog.remove(); } },
+  const dialog = h("dialog", { onclose: () => { listeners.splice(listeners.indexOf(update), 1); updates.stop(); dialog.remove(); } },
     h("h2", {}, "Settings"),
     row("Zoom", `The whole window. Also ${key}+, ${key}− and ${key}0.`, () => `${settings.zoom}%`, zoom),
     row("Terminal text", "Size before zoom.", () => `${settings.termSize} px`,
       (n) => change({ termSize: n === 0 ? 13 : Math.min(28, Math.max(8, settings.termSize + n)) })),
     h("label", { className: "setting" }, h("div", {}, h("span", {}, "Show workspaces"), h("small", {}, "At the bottom left of the window.")), workspaces),
+    updates.row,
     h("div", { className: "form-actions" }, h("button", { className: "primary", onclick: () => dialog.close() }, "Done")));
   const update = () => onChange.forEach((f) => f());
   onSettings(update);

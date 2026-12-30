@@ -444,6 +444,7 @@ export function closeSession(target: string, session: string) {
 
 export const spaceId = () => space.id;
 export const plainShells = (id: string) => spaces.get(id)?.tabs.filter((t) => t.term && !t.save).length ?? 0;
+export const allPlainShells = () => [...spaces.keys()].reduce((n, id) => n + plainShells(id), 0);
 
 let openSaved: (s: Saved) => Tab | null = () => null;
 export const setFileOpener = (f: typeof openSaved) => { openSaved = f; };

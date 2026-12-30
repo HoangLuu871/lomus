@@ -43,6 +43,7 @@ const MainWindow = "main"
 // OpenWindow opens the first window.
 func OpenWindow(a *App) *application.WebviewWindow {
 	a.startLocal()
+	a.startUpdates()
 	return a.newWindow(MainWindow, "")
 }
 
