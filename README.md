@@ -151,3 +151,7 @@ things without touching your own SSH setup.
 
 Agent states are read from on-screen text. When an agent changes its interface,
 update `Classify` in `internal/agents/agents.go` and add the new screen to its test.
+
+## License
+
+[MIT](LICENSE)
