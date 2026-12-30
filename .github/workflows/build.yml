@@ -32,7 +32,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15, name: mac, task: "darwin:package:dmg:universal", files: "bin/*.dmg\nbin/*.zip" }
+          # Builds for both kinds of Mac. GitHub often has no Apple silicon machine free.
+          - { os: macos-15-intel, name: mac, task: "darwin:package:dmg:universal", files: "bin/*.dmg\nbin/*.zip" }
           - { os: windows-2025, name: windows, task: "windows:package", files: "bin/*-installer.exe\nbin/*.zip" }
           - { os: ubuntu-24.04, name: linux-x64, task: "linux:package", files: "bin/*.AppImage\nbin/*.deb\nbin/*.rpm" }
           - { os: ubuntu-24.04-arm, name: linux-arm64, task: "linux:package", files: "bin/*.AppImage\nbin/*.deb\nbin/*.rpm" }
