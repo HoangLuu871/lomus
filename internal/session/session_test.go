@@ -239,7 +239,7 @@ func TestStalledViewer(t *testing.T) {
 	}
 	defer conn.Close()
 	send(conn, request{Op: "attach", Cols: 80, Rows: 24})
-	writeFrame(conn, frameInput, []byte("head -c 9000000 /dev/zero | tr '\\0' x; echo; echo END-$((1+1))\r"))
+	writeFrame(conn, frameInput, []byte("head -c 4000000 /dev/zero | tr '\\0' x; echo; echo END-$((1+1))\r"))
 	until(t, "the program finishes anyway", func() bool { return strings.Contains(info(t, id).Screen, "END-2") })
 
 	conn.(*net.UnixConn).SetReadDeadline(time.Now().Add(10 * time.Second))
@@ -255,7 +255,7 @@ func TestStalledViewer(t *testing.T) {
 			s.Write(data)
 		}
 	}
-	if total > 5<<20 {
+	if total > 5<<19 {
 		t.Errorf("%d bytes were kept for a stalled window", total)
 	}
 }

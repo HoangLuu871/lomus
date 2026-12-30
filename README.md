@@ -126,7 +126,8 @@ Needs Go 1.26, Node 22 and the Wails CLI:
     wails3 task linux:package                   # AppImage, deb and rpm
 
 Results go to `bin/`. On GitHub, `.github/workflows/build.yml` runs the tests on every
-push to `main`, and builds all three for a `v*` tag or when started by hand.
+push to `main`, and builds all three when started by hand. A `v*` tag also publishes them as a
+release, with the notes in `docs/releases`.
 
 ## Develop
 

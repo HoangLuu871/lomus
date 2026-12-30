@@ -34,7 +34,8 @@ jobs:
         include:
           - { os: macos-15, name: mac, task: "darwin:package:dmg:universal", files: "bin/*.dmg" }
           - { os: windows-2025, name: windows, task: "windows:package", files: "bin/*-installer.exe" }
-          - { os: ubuntu-24.04, name: linux, task: "linux:package", files: "bin/*.AppImage\nbin/*.deb\nbin/*.rpm" }
+          - { os: ubuntu-24.04, name: linux-x64, task: "linux:package", files: "bin/*.AppImage\nbin/*.deb\nbin/*.rpm" }
+          - { os: ubuntu-24.04-arm, name: linux-arm64, task: "linux:package", files: "bin/*.AppImage\nbin/*.deb\nbin/*.rpm" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -48,8 +49,31 @@ jobs:
         run: choco install nsis -y --no-progress && echo "C:\Program Files (x86)\NSIS" >> $env:GITHUB_PATH
       - run: go install github.com/wailsapp/wails/v3/cmd/wails3@${{ env.WAILS_VERSION }}
       - run: wails3 task ${{ matrix.task }}
+        env: { APPIMAGE_EXTRACT_AND_RUN: 1 } # the AppImage tools need no FUSE this way
       - uses: actions/upload-artifact@v4
         with:
           name: lomus-${{ matrix.name }}
           path: ${{ matrix.files }}
           if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: got }
+      - name: Name the files after their systems
+        run: |
+          mkdir out
+          mv got/lomus-mac/*.dmg out/Lomus-mac.dmg
+          mv got/lomus-windows/*-installer.exe out/Lomus-windows-x64-installer.exe
+          for arch in x64 arm64; do
+            for kind in deb rpm AppImage; do mv got/lomus-linux-$arch/*.$kind out/lomus-linux-$arch.$kind; done
+          done
+          cd out && sha256sum * | tee SHA256SUMS
+      - run: gh release create "$GITHUB_REF_NAME" out/* --verify-tag --title "Lomus $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
+        env: { GH_TOKEN: "${{ github.token }}" }
