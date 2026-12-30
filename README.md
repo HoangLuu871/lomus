@@ -97,6 +97,10 @@ you the first time:
 | Split right | ⌘D | Ctrl+Shift+D |
 | Split down | ⇧⌘D | Ctrl+Shift+E |
 | Zoom in, out, reset | ⌘+ ⌘− ⌘0 | Ctrl+ Ctrl− Ctrl+0 |
+| Open a link in a terminal | ⌘-click | Ctrl+click |
+| Select text while an agent uses the mouse | ⌥-drag | Shift+drag |
+
+Text that an agent copies on the server goes to your computer's clipboard.
 
 Closing a tab only hides a session. To end one, use its **⋯** menu.
 

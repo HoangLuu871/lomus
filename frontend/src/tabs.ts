@@ -73,21 +73,56 @@ export class TermTab {
   private input = "";
   private sending = false;
   private lost = false;
+  private link = ""; // under the pointer
+  private pressed = "";
   private waiting = false; // reopened with its workspace, not attached yet
 
   constructor(readonly target: string, readonly session: string, private readonly onExit: () => void) {
     this.xterm = new Terminal({
       fontSize: fontSize(), fontFamily: '"SF Mono", Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace',
       theme: THEME, scrollback: 10000, cursorBlink: true, macOptionIsMeta: true, allowProposedApi: false,
+      macOptionClickForcesSelection: true, // Shift does it elsewhere
+      linkHandler: { activate: (_e, url) => this.follow(url), hover: (_e, url) => this.hover(url), leave: () => this.hover("") },
     });
     this.xterm.loadAddon(this.fitter);
-    this.xterm.loadAddon(new WebLinksAddon((_e, url) => void attempt(Go.OpenLink(url))));
+    this.xterm.loadAddon(new WebLinksAddon((_e, url) => this.follow(url), { hover: (_e, url) => this.hover(url), leave: () => this.hover("") }));
     this.xterm.onData((d) => this.send(d));
     this.xterm.onResize(({ cols, rows }) => { if (this.id) void Go.ResizeTerminal(this.id, cols, rows); });
     this.xterm.attachCustomKeyEventHandler((e) => this.key(e));
+    this.xterm.parser.registerOscHandler(52, (d) => this.copied(d));
     this.el.append(this.screen, this.bar);
+    for (const n of ["mousedown", "mouseup", "click", "contextmenu"]) this.screen.addEventListener(n, (e) => this.linkClick(e as MouseEvent), true);
     this.screen.addEventListener("paste", (e) => this.paste(e), true);
     new ResizeObserver(() => this.fit()).observe(this.screen);
+  }
+
+  /** A program copied text. It may set the clipboard but never read it, and only while it is in view. */
+  private copied(data: string): boolean {
+    const text = data.slice(data.indexOf(";") + 1);
+    if (!text || text === "?" || !this.screen.clientWidth) return true;
+    try {
+      void Clipboard.SetText(new TextDecoder().decode(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)))).catch(() => {});
+    } catch { /* not base64 */ }
+    return true;
+  }
+
+  private hover(url: string) {
+    this.link = url;
+    this.screen.title = url && `${url}\n${isMac ? "⌘-click" : "Ctrl+click"} to open`;
+  }
+
+  /** A plain click. A program that uses the mouse gets it instead. */
+  private follow(url: string) {
+    if (this.xterm.modes.mouseTrackingMode === "none") void attempt(Go.OpenLink(url));
+  }
+
+  /** ⌘ or Ctrl with a click opens the link here, and keeps the click from the program. */
+  private linkClick(e: MouseEvent) {
+    if (e.type === "mousedown") this.pressed = e.ctrlKey || e.metaKey ? this.link : "";
+    if (!this.pressed) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "mouseup" && this.link === this.pressed) void attempt(Go.OpenLink(this.pressed));
   }
 
   /** Attaches once the host is online and the tab is showing. */

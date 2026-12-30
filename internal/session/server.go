@@ -141,7 +141,7 @@ func serve(id, name, dir, agent string, ready func()) error {
 			cmd.Env = append(cmd.Env, kv)
 		}
 	}
-	cmd.Env = append(cmd.Env, "TERM=xterm-256color", "COLORTERM=truecolor", "LOMUS_SESSION="+id, "PWD="+dir)
+	cmd.Env = append(cmd.Env, "TERM=xterm-256color", "COLORTERM=truecolor", "FORCE_HYPERLINK=1", "LOMUS_SESSION="+id, "PWD="+dir)
 
 	s := &server{cmd: cmd, clients: map[*client]bool{}, cols: 80, rows: 24, dead: make(chan struct{}),
 		info: Info{ID: id, Name: name, Path: dir, Created: time.Now().UnixMilli()}}
