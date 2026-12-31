@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -192,10 +193,16 @@ func TestNamesAndKill(t *testing.T) {
 	// What runs in the session ends with it, even if it ignores ctrl+c.
 	stubborn := start(t, "stubborn", `[Console]::TreatControlCAsInput = $true; $p = Start-Process -NoNewWindow -PassThru ping '-n 300 127.0.0.1'; echo "pid=$($p.Id)."; while (1) { sleep 1 }`)
 	child := 0
+	defer func() {
+		if i, err := Find(stubborn); t.Failed() && err == nil {
+			t.Logf("the screen was:\n%s", i.Screen)
+		}
+	}()
 	until(t, "the program runs", func() bool {
-		_, rest, _ := strings.Cut(info(t, stubborn).Screen, "\npid=")
-		n, _, _ := strings.Cut(rest, ".")
-		child, _ = strconv.Atoi(n)
+		// ping writes at the same time, so this can be in the middle of a line.
+		if m := regexp.MustCompile(`pid=(\d+)\.`).FindStringSubmatch(info(t, stubborn).Screen); m != nil {
+			child, _ = strconv.Atoi(m[1])
+		}
 		return child > 0
 	})
 	shell := info(t, stubborn).PID
