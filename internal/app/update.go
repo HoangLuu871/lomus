@@ -20,7 +20,7 @@ import (
 )
 
 // Version is this version of Lomus. `wails3 task version:set` changes it everywhere.
-const Version = "0.2.0"
+const Version = "0.3.0"
 
 const (
 	repository  = "HoangLuu871/lomus"

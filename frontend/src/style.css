@@ -78,12 +78,13 @@ small.working { color: var(--working); }
 .tabbar { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
 .pane-bar button, #files header button { --wails-draggable: no-drag; }
 .tabs { flex: 1; min-width: 0; display: flex; height: 100%; overflow-x: auto; scrollbar-width: none; }
-.tab { display: flex; align-items: center; padding: 0 6px 0 4px; border-right: 1px solid var(--line); color: var(--muted); flex: none; max-width: 260px; box-shadow: inset 0 -2px transparent; }
+.tab { display: flex; align-items: center; padding: 0 6px 0 4px; border-right: 1px solid var(--line); color: var(--muted); flex: none; max-width: 320px; box-shadow: inset 0 -2px transparent; }
 .tab.active { color: var(--text); box-shadow: inset 0 -2px var(--faint); }
 .pane-bar.in-use .tab.active { box-shadow: inset 0 -2px var(--working); }
 .tab { --wails-draggable: no-drag; }
 .tab-name { display: flex; align-items: center; gap: 7px; height: 100%; padding: 0 8px; min-width: 0; }
-.tab-name span:not(.dot) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-name :is(span:not(.dot), small) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-name small { flex-shrink: 4; } /* the host gives way before the title */
 .tools { display: flex; align-items: center; gap: 4px; padding: 0 8px; }
 .tool { padding: 4px 10px; color: var(--muted); }
 .tool:hover, .tool[aria-pressed="true"] { background: var(--raise); color: var(--text); }
@@ -231,6 +232,9 @@ dialog label span { color: var(--muted); overflow-wrap: anywhere; white-space: p
 .with-button input { flex: 1; }
 .with-button button { padding: 5px 12px; border: 1px solid var(--line); background: var(--raise); white-space: nowrap; }
 .with-button button:hover { border-color: var(--faint); }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.choices button { padding: 3px 9px; border: 1px solid var(--line); background: var(--raise); }
+.choices button:hover { border-color: var(--faint); }
 .form-text { margin: 0 0 12px; }
 .form-mono { background: var(--ink); border-radius: 6px; padding: 10px 12px; margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .form-error { color: var(--bad); margin: 0 0 12px; overflow-wrap: anywhere; }

@@ -49,6 +49,7 @@ type HostView struct {
 	Error  string          `json:"error"`
 	Snap   agents.Snapshot `json:"snap"`
 	Recent []string        `json:"recent"` // folders sessions were started in, latest first
+	Ports  []PortView      `json:"ports"`  // forwarded to this computer
 }
 
 type host struct {
@@ -76,6 +77,7 @@ type App struct {
 	spaces     *workspaces
 	windows    windows
 	updates    *updates
+	ports      *ports
 
 	mu    sync.Mutex
 	hosts []*host
@@ -103,6 +105,7 @@ func New(configDir, sshConfig string, emit func(string, any)) *App {
 	}
 	a := &App{emit: emit, configPath: filepath.Join(configDir, "hosts.json"), sshConfig: path, override: sshConfig,
 		secrets: sshx.NewSecrets(), settings: loadSettings(configDir), spaces: loadWorkspaces(configDir), terms: map[string]*term{}, asks: map[string]chan answer{}}
+	a.ports = loadPorts(configDir)
 	a.updates = newUpdates(os.Getenv("LOMUS_UPDATE_URL"), emit)
 	a.windows = windows{open: a.openWindow, focus: focusWindow}
 	if b, err := os.ReadFile(a.configPath); err == nil {
@@ -169,6 +172,7 @@ func (a *App) viewsLocked() []HostView {
 	for i, h := range a.hosts {
 		out[i] = h.view
 		out[i].Recent = a.settings.recent(h.view.Target)
+		out[i].Ports = a.ports.views(h.view.Target)
 	}
 	return out
 }
@@ -233,7 +237,7 @@ func (a *App) RemoveHost(target string) error {
 	a.Disconnect(target)
 	a.mu.Lock()
 	a.saved = slices.DeleteFunc(a.saved, func(s savedHost) bool { return s.Target == target })
-	err := a.saveLocked()
+	err := errors.Join(a.saveLocked(), a.ports.remove(target, 0))
 	a.mu.Unlock()
 	a.loadHosts()
 	a.changed()
@@ -309,6 +313,7 @@ func (a *App) Disconnect(target string) {
 }
 
 func (a *App) resetLocked(h *host, msg string) {
+	a.ports.down(h.view.Target)
 	h.cancel, h.conn, h.sftp = nil, nil, nil
 	h.view.State, h.view.Error, h.view.Snap = Offline, msg, emptySnap()
 }
@@ -335,8 +340,12 @@ func (a *App) setConn(h *host, ctx context.Context, conn sshx.Link) bool {
 	if ok {
 		h.conn, h.sftp, h.setup = conn, nil, setup
 		h.view.State, h.view.Error = Online, setup
+		a.ports.start(h.view.Target)
 	}
 	a.mu.Unlock()
+	if ok {
+		a.OpenPorts(h.view.Target)
+	}
 	a.changed()
 	return ok
 }

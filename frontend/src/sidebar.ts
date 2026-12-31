@@ -4,6 +4,7 @@ import { AGENT_NAMES, STATUS_NAMES, getHosts, host, onHosts, sessionsOf, setHost
 import { activeTab, closeSession, openTerminal } from "./tabs";
 import { browse } from "./files";
 import { newSession } from "./newsession";
+import { forwardPort, portRow } from "./ports";
 import { openSettings } from "./settings";
 
 const root = document.getElementById("sidebar")!;
@@ -54,6 +55,7 @@ function hostBlock(hv: HostView): HTMLElement {
       { label: "New session…", run: () => void newSession(hv.target) },
       { label: "Open a plain shell", run: () => openTerminal(hv.target) },
       { label: "Browse files", run: () => browse(hv.target, "~") },
+      ...(hv.local ? [] : [{ label: "Forward a port…", run: () => void forwardPort(hv) }]),
     ] : []),
     hv.state === "offline" ? { label: "Connect", run: () => void connect(hv) } : { label: online ? "Disconnect" : "Stop connecting", run: () => void Go.Disconnect(hv.target) },
     ...(hv.added ? [{ label: "Remove from Lomus…", danger: true, run: () => void removeHost(hv) }] : []),
@@ -78,6 +80,7 @@ function hostBlock(hv: HostView): HTMLElement {
   if (!sessionsOf(hv).length && hv.snap.home && !hv.error) {
     block.append(h("button", { className: "wide", onclick: () => void newSession(hv.target) }, "Start a session"));
   }
+  for (const p of hv.ports ?? []) block.append(...portRow(hv, p));
   if (hv.recent?.length) block.append(recentFolders(hv, hv.recent));
   return block;
 }

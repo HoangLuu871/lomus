@@ -109,6 +109,11 @@ page instead, and you install the new package the same way as the first.
 
 Text that an agent copies on the server goes to your computer's clipboard.
 
+**Forward a port.** To open a dev server that runs on the server, use **Forward a
+port…** in the host's **⋯** menu and pick its port. It gets a row under the host; click
+that to open it in your browser. Only your computer can reach it, and it comes back
+when you connect again.
+
 Closing a tab only hides a session. To end one, use its **⋯** menu.
 
 ### What Lomus puts on your server

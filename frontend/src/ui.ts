@@ -42,6 +42,7 @@ const ICONS: Record<string, string> = {
   split: "M2 3h12v10H2zM8 3v10",
   settings: "M2 5h6M12 5h2M2 11h2M8 11h6M10 3.2v3.6M6 9.2v3.6",
   more: "M3.5 8h.01M8 8h.01M12.5 8h.01",
+  forward: "M2 5h11M10 2l3 3-3 3M14 11H3M6 8l-3 3 3 3",
   refresh: "M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3",
 };
 
@@ -123,7 +124,7 @@ export function menu(anchor: HTMLElement, items: { label: string; danger?: boole
   el.querySelector("button")?.focus();
 }
 
-export interface Field { name: string; label: string; value?: string; type?: string; placeholder?: string; hint?: string; options?: { value: string; label: string }[]; suggest?: (typed: string) => Promise<string[] | null>; browse?: () => Promise<string | undefined> }
+export interface Field { name: string; label: string; value?: string; type?: string; placeholder?: string; hint?: string; options?: { value: string; label: string }[]; suggest?: (typed: string) => Promise<string[] | null>; browse?: () => Promise<string | undefined>; choices?: () => Promise<{ value: string; label: string }[]> }
 
 /** Folder suggestions under a field. Picking one looks inside it. */
 function suggestions(input: HTMLInputElement, find: (typed: string) => Promise<string[] | null>): HTMLElement {
@@ -183,6 +184,16 @@ function suggestions(input: HTMLInputElement, find: (typed: string) => Promise<s
   return list;
 }
 
+/** Buttons under a field that fill it in. They appear once they are known. */
+function choiceButtons(input: HTMLInputElement, find: NonNullable<Field["choices"]>): HTMLElement {
+  const row = h("div", { className: "choices", hidden: true });
+  void find().then((all) => {
+    row.append(...all.map((c) => h("button", { type: "button", onclick: (e: Event) => { e.preventDefault(); input.value = c.value; input.focus(); } }, c.label)));
+    row.hidden = !all.length;
+  }, () => { /* only a shortcut: the field can be typed in */ });
+  return row;
+}
+
 /**
  * A modal form. Resolves with the values, or null if cancelled. If submit
  * throws, the message is shown and the form stays open.
@@ -200,7 +211,8 @@ export function form(opts: {
         : h("input", { name: f.name, type: f.type ?? "text", value: f.value ?? "", placeholder: f.placeholder ?? "", autocomplete: "off", spellcheck: false, autocapitalize: "off" });
       const pick = f.browse && h("button", { type: "button", onclick: async (e: Event) => { e.preventDefault(); const v = await f.browse!(); if (v) input.value = v; } }, "Choose…");
       return h("label", {}, h("span", {}, f.label), pick ? h("div", { className: "with-button" }, input, pick) : input, f.hint ? h("small", {}, f.hint) : null,
-        f.suggest ? suggestions(input as HTMLInputElement, f.suggest) : null);
+        f.suggest ? suggestions(input as HTMLInputElement, f.suggest) : null,
+        f.choices ? choiceButtons(input as HTMLInputElement, f.choices) : null);
     });
     const body = h("form", {
       onsubmit: async (e: Event) => {
