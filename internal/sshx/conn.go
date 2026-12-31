@@ -313,7 +313,7 @@ func dialCommand(command string) (net.Conn, error) {
 	if runtime.GOOS == "windows" {
 		cmd = exec.Command("cmd", "/c", command)
 	}
-	hideWindow(cmd)
+	HideWindow(cmd)
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err

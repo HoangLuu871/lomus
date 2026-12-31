@@ -14,11 +14,12 @@ export async function newSession(target: string, dir = "") {
   while (taken.has(`work-${n}`)) n++;
   const tab = activeTab();
   const here = tab?.target === target ? sessionsOf(hv).find((s) => s.id === tab.term?.session)?.path : "";
+  const shells = await Go.Shells(target).catch(() => null) ?? [];
   let id = "", name = "";
   const done = await form({
     title: `New session on ${hv.name}`, action: "Start session",
     fields: [
-      { name: "agent", label: "Start with", value: "claude", options: [...Object.entries(AGENT_NAMES).map(([value, label]) => ({ value, label })), { value: "", label: "Just a shell" }] },
+      { name: "agent", label: "Start with", value: "claude", options: [...Object.entries(AGENT_NAMES).map(([value, label]) => ({ value, label })), ...(shells.length ? shells : [{ value: "", label: "Just a shell" }])] },
       { name: "name", label: "Session name", value: `work-${n}` },
       { name: "dir", label: hv.local ? "Folder" : "Folder on the host", value: dir || here || "~", suggest: (typed) => Go.SuggestFolders(target, typed),
         browse: hv.local ? () => attempt(Go.PickFolder("Start the session in")) : undefined },

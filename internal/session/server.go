@@ -1,5 +1,3 @@
-//go:build unix
-
 package session
 
 import (
@@ -10,16 +8,11 @@ import (
 	"io"
 	"net"
 	"os"
-	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
-
-	"github.com/creack/pty"
-	"golang.org/x/sys/unix"
 )
 
 const (
@@ -28,6 +21,8 @@ const (
 	killWait   = 2 * time.Second
 	drainWait  = 200 * time.Millisecond
 	frameLimit = 16 << 20
+
+	startCols, startRows = 80, 24
 )
 
 type request struct {
@@ -68,8 +63,7 @@ func readFrame(r io.Reader) (byte, []byte, error) {
 }
 
 type server struct {
-	pty     *os.File
-	cmd     *exec.Cmd
+	tty     *tty
 	inputMu sync.Mutex
 
 	mu         sync.Mutex
@@ -104,13 +98,12 @@ func poke(ch chan struct{}) {
 }
 
 // Serve is the background half of New, which starts this program again with
-// "serve" and these arguments. It reports on file descriptor 3.
+// "serve" and these arguments. It reports to reportFile.
 func Serve(args []string) error {
 	if len(args) != 4 {
 		return errors.New("serve is started by new")
 	}
-	syscall.CloseOnExec(3) // the shell must not hold it open, or New would wait for ever
-	report := os.NewFile(3, "report")
+	report := reportFile()
 	err := serve(args[0], args[1], args[2], args[3], func() { _, _ = report.WriteString("ok"); report.Close() })
 	if err != nil {
 		_, _ = report.WriteString(err.Error())
@@ -121,29 +114,11 @@ func Serve(args []string) error {
 // serve runs a login shell on a new terminal until it ends. ready is called
 // once clients can connect.
 func serve(id, name, dir, agent string, ready func()) error {
-	// Caught rather than ignored: programs started here would inherit that, and ctrl+c would do nothing.
-	signal.Notify(make(chan os.Signal, 1), syscall.SIGHUP)
 	run, err := runDir()
 	if err != nil {
 		return err
 	}
-	shell := os.Getenv("SHELL")
-	if shell == "" {
-		shell = "/bin/sh"
-	}
-	cmd := exec.Command(shell)
-	cmd.Args[0] = "-" + filepath.Base(shell) // makes it a login shell
-	cmd.Dir = dir
-	for _, kv := range os.Environ() {
-		switch k, _, _ := strings.Cut(kv, "="); k {
-		case "TMUX", "TMUX_PANE", "SSH_TTY", "TERM", "COLORTERM", "LOMUS_SESSION", "PWD", "OLDPWD":
-		default:
-			cmd.Env = append(cmd.Env, kv)
-		}
-	}
-	cmd.Env = append(cmd.Env, "TERM=xterm-256color", "COLORTERM=truecolor", "FORCE_HYPERLINK=1", "LOMUS_SESSION="+id, "PWD="+dir)
-
-	s := &server{cmd: cmd, clients: map[*client]bool{}, cols: 80, rows: 24, dead: make(chan struct{}),
+	s := &server{clients: map[*client]bool{}, cols: startCols, rows: startRows, dead: make(chan struct{}),
 		info: Info{ID: id, Name: name, Path: dir, Created: time.Now().UnixMilli()}}
 	sock := filepath.Join(run, id)
 	l, err := net.Listen("unix", sock)
@@ -151,10 +126,10 @@ func serve(id, name, dir, agent string, ready func()) error {
 		return err
 	}
 	defer l.Close() // also removes the socket
-	if s.pty, err = pty.StartWithSize(cmd, &pty.Winsize{Cols: 80, Rows: 24}); err != nil {
+	if s.tty, err = startShell(id, dir); err != nil {
 		return err
 	}
-	s.info.PID = cmd.Process.Pid
+	s.info.PID = s.tty.pid()
 	replies := make(chan []byte, 64)
 	s.screen = newScreen(s.cols, s.rows, func(b []byte) {
 		select {
@@ -188,7 +163,7 @@ func serve(id, name, dir, agent string, ready func()) error {
 	}
 	ready()
 
-	_ = cmd.Wait()
+	s.tty.wait()
 	select { // let the last output through, but do not wait for background jobs
 	case <-drained:
 	case <-time.After(drainWait):
@@ -214,11 +189,11 @@ func serve(id, name, dir, agent string, ready func()) error {
 
 // typeWhenReady types a command once the shell has printed its prompt.
 func (s *server) typeWhenReady(line string) {
-	for end := time.Now().Add(3 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+	for end := time.Now().Add(promptWait); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		s.mu.Lock()
-		last := s.lastOutput
+		last, ready := s.lastOutput, promptSeen(s.screen.cwd)
 		s.mu.Unlock()
-		if !last.IsZero() && time.Since(last) > 150*time.Millisecond {
+		if ready && !last.IsZero() && time.Since(last) > 150*time.Millisecond {
 			break
 		}
 	}
@@ -228,7 +203,7 @@ func (s *server) typeWhenReady(line string) {
 func (s *server) input(b []byte) {
 	s.inputMu.Lock()
 	defer s.inputMu.Unlock()
-	_, _ = s.pty.Write(b)
+	_, _ = s.tty.Write(b)
 }
 
 // pump copies the program's output to the remembered screen and to every client.
@@ -236,7 +211,7 @@ func (s *server) pump() {
 	buf := make([]byte, 32<<10)
 	var held []byte
 	for {
-		n, err := s.pty.Read(buf)
+		n, err := s.tty.Read(buf)
 		if n > 0 {
 			held = append(held, buf[:n]...)
 			cut := complete(held)
@@ -280,7 +255,7 @@ func (s *server) resize(cols, rows int) {
 	}
 	s.cols, s.rows = cols, rows
 	s.screen.Resize(cols, rows)
-	_ = pty.Setsize(s.pty, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)})
+	s.tty.resize(cols, rows)
 }
 
 func (s *server) handle(conn net.Conn) {
@@ -317,44 +292,35 @@ func (s *server) snapshot() Info {
 	return i
 }
 
-// path is the folder of whatever runs in the foreground.
+// path is the folder the session is in now.
 func (s *server) path() string {
-	if pg, err := unix.IoctlGetInt(int(s.pty.Fd()), unix.TIOCGPGRP); err == nil {
-		if d := cwdOf(pg); d != "" {
-			return d
-		}
-	}
-	if d := cwdOf(s.info.PID); d != "" {
+	if d := s.tty.path(s.screen.cwd); d != "" {
 		return d
 	}
 	return s.info.Path
 }
 
-// kill hangs up like a closed terminal, then insists. The program in the
-// foreground may outlive the shell, so both have to go.
 func (s *server) kill() {
 	s.kills.Add(1) // keeps Serve from returning before this is done
 	defer s.kills.Done()
-	groups := []int{s.info.PID}
-	if pg, err := unix.IoctlGetInt(int(s.pty.Fd()), unix.TIOCGPGRP); err == nil && pg > 1 && pg != s.info.PID {
-		groups = append(groups, pg)
-	}
-	left := func(sig syscall.Signal) (n int) {
-		for _, pg := range groups {
-			if syscall.Kill(-pg, sig) == nil {
-				n++
-			}
-		}
-		return n
-	}
-	left(syscall.SIGHUP)
-	for end := time.Now().Add(killWait); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
-		if left(0) == 0 {
-			break
-		}
-	}
-	left(syscall.SIGKILL)
+	s.tty.kill()
 	<-s.dead
+}
+
+// shellVar tells Serve which shell to run, on Windows.
+const shellVar = "LOMUS_SHELL"
+
+// shellEnv is the environment for a session's shell.
+func shellEnv(id string) []string {
+	var env []string
+	for _, kv := range os.Environ() {
+		switch k, _, _ := strings.Cut(kv, "="); k {
+		case "TMUX", "TMUX_PANE", "SSH_TTY", "TERM", "COLORTERM", "LOMUS_SESSION", shellVar, "PWD", "OLDPWD":
+		default:
+			env = append(env, kv)
+		}
+	}
+	return append(env, "TERM=xterm-256color", "COLORTERM=truecolor", "FORCE_HYPERLINK=1", "LOMUS_SESSION="+id)
 }
 
 func (s *server) attach(conn net.Conn, r io.Reader, req request) {

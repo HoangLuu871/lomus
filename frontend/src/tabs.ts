@@ -510,6 +510,9 @@ export const setSaver = (f: typeof saver) => { saver = f; };
 let saveTimer = 0;
 const saveSoon = () => { clearTimeout(saveTimer); saveTimer = window.setTimeout(() => void save().catch(() => {}), 300); };
 
+/** Leaves every session, so that this window can load again. */
+export const detachAll = () => Promise.all([...terminals.keys()].map((id) => Go.CloseTerminal(id)));
+
 export async function save() {
   clearTimeout(saveTimer);
   for (const s of spaces.values()) {

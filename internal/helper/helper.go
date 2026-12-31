@@ -18,10 +18,22 @@ import (
 //go:embed all:dist
 var dist embed.FS
 
+// windowsDist holds the Windows builds, which only Lomus for Windows needs.
+var windowsDist = dist
+
 // Helper is one build. Version is the SHA-256 of the unpacked program.
 type Helper struct {
 	Gzip    []byte
 	Version string
+}
+
+// Unpack returns the program itself.
+func (h *Helper) Unpack() ([]byte, error) {
+	r, err := gzip.NewReader(bytes.NewReader(h.Gzip))
+	if err != nil {
+		return nil, err
+	}
+	return io.ReadAll(r)
 }
 
 var (
@@ -49,16 +61,19 @@ func For(uname string) (*Helper, error) {
 	system, machine, _ := strings.Cut(strings.TrimSpace(uname), " ")
 	system = strings.ToLower(system)
 	arch := arches[machine]
-	if system != "linux" && system != "darwin" || arch == "" {
+	if system != "linux" && system != "darwin" && system != "windows" || arch == "" {
 		return nil, fmt.Errorf("Lomus sessions need a 64-bit Intel or ARM host running Linux or macOS; this one is %q", uname) //nolint:staticcheck // shown as is
 	}
-	name := "dist/lomus-" + system + "-" + arch + ".gz"
+	files, name := dist, "dist/lomus-"+system+"-"+arch+".gz"
+	if system == "windows" {
+		files, name = windowsDist, "distwin/lomus-"+system+"-"+arch+".gz"
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	if h := cache[name]; h != nil {
 		return h, nil
 	}
-	b, err := dist.ReadFile(name)
+	b, err := files.ReadFile(name)
 	if err != nil {
 		return nil, fmt.Errorf("this build of Lomus has no session helper; run go generate ./internal/helper")
 	}

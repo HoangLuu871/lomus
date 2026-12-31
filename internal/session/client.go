@@ -1,5 +1,3 @@
-//go:build unix
-
 package session
 
 import (
@@ -16,37 +14,16 @@ import (
 	"net"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"golang.org/x/term"
 )
 
 const askTimeout = 5 * time.Second
-
-// runDir holds the sockets. It is per machine, since home folders may be
-// shared between machines, and its path is short, since sockets need that.
-func runDir() (string, error) {
-	base := cmp.Or(os.Getenv("LOMUS_RUN_BASE"), "/tmp")
-	dir := filepath.Join(base, fmt.Sprintf("lomus-%d", os.Getuid()))
-	if err := os.Mkdir(dir, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
-		return "", err
-	}
-	fi, err := os.Lstat(dir)
-	if err != nil {
-		return "", err
-	}
-	st, ok := fi.Sys().(*syscall.Stat_t)
-	if !ok || !fi.IsDir() || int(st.Uid) != os.Getuid() || fi.Mode().Perm()&0o077 != 0 {
-		return "", fmt.Errorf("%s must be a folder that only you can use", dir)
-	}
-	return dir, nil
-}
 
 // List returns the running sessions, oldest first.
 func List() ([]Info, error) {
@@ -67,7 +44,7 @@ func List() ([]Info, error) {
 		}
 		wg.Go(func() {
 			i, err := ask(e.Name(), request{Op: "info"}, askTimeout)
-			if errors.Is(err, syscall.ECONNREFUSED) { // left behind by a crash or reboot
+			if refused(err) { // left behind by a crash or reboot
 				_ = os.Remove(filepath.Join(dir, e.Name()))
 			}
 			if err == nil {
@@ -137,6 +114,16 @@ func free(name, except string) error {
 
 // New starts a session in the background and returns its id.
 func New(name, dir, agent string) (string, error) {
+	self, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	return NewWith(self, name, dir, agent, "")
+}
+
+// NewWith is New for a program other than the helper, which is at self. On
+// Windows, shell is one of winpty.Shells, or empty for the usual one.
+func NewWith(self, name, dir, agent, shell string) (string, error) {
 	if name == "" {
 		return "", errors.New("a session needs a name")
 	}
@@ -146,7 +133,7 @@ func New(name, dir, agent string) (string, error) {
 	home, _ := os.UserHomeDir()
 	if dir == "" || dir == "~" {
 		dir = home
-	} else if rest, ok := strings.CutPrefix(dir, "~/"); ok {
+	} else if rest, ok := strings.CutPrefix(filepath.ToSlash(dir), "~/"); ok {
 		dir = filepath.Join(home, rest)
 	}
 	dir, err := filepath.Abs(dir)
@@ -155,10 +142,6 @@ func New(name, dir, agent string) (string, error) {
 	}
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		return "", fmt.Errorf("No such folder: %s", dir) //nolint:staticcheck // shown to people as is
-	}
-	self, err := os.Executable()
-	if err != nil {
-		return "", err
 	}
 	b := make([]byte, 4)
 	_, _ = rand.Read(b)
@@ -169,9 +152,8 @@ func New(name, dir, agent string) (string, error) {
 	}
 	defer r.Close()
 	cmd := exec.Command(self, "serve", id, name, dir, agent)
-	cmd.Dir = "/"
-	cmd.ExtraFiles = []*os.File{w}
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	cmd.Env = append(os.Environ(), shellVar+"="+shell)
+	background(cmd, w)
 	err = cmd.Start()
 	w.Close()
 	if err != nil {
@@ -196,7 +178,7 @@ func Rename(id, name string) error {
 // Kill ends a session and what runs in it.
 func Kill(id string) error {
 	_, err := ask(id, request{Op: "kill"}, killWait+askTimeout)
-	if errors.Is(err, io.EOF) || errors.Is(err, syscall.ECONNRESET) {
+	if errors.Is(err, io.EOF) || wasReset(err) {
 		err = nil // it was gone before it could answer
 	}
 	return err
@@ -214,13 +196,13 @@ func Attach(id string, withKey, packed bool) error {
 		return errors.New("attach needs a terminal")
 	}
 	resized := make(chan os.Signal, 1)
-	signal.Notify(resized, syscall.SIGWINCH)
+	watchSize(resized)
 	conn, err := dial(id)
 	if err != nil {
 		return errors.New("this session has ended")
 	}
 	defer conn.Close()
-	cols, rows, err := term.GetSize(fd)
+	cols, rows, err := term.GetSize(int(os.Stdout.Fd()))
 	if err != nil {
 		return err
 	}
@@ -231,9 +213,11 @@ func Attach(id string, withKey, packed bool) error {
 	if err != nil {
 		return err
 	}
+	restore := rawOutput()
 	defer func() {
 		// Undo what the program may have switched on, then give the terminal back.
 		fmt.Print("\x1b[?1049l\x1b[?1l\x1b[?66l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1004l\x1b[?1006l\x1b[?2004l\x1b[?25h\x1b[0 q\x1b[0m\r\n")
+		restore()
 		_ = term.Restore(fd, old)
 	}()
 
@@ -258,7 +242,8 @@ func Attach(id string, withKey, packed bool) error {
 	}
 	go func() {
 		for range resized {
-			if c, r, err := term.GetSize(fd); err == nil {
+			if c, r, err := term.GetSize(int(os.Stdout.Fd())); err == nil && (c != cols || r != rows) {
+				cols, rows = c, r
 				b := binary.BigEndian.AppendUint16(nil, uint16(c))
 				_ = frame(frameResize, binary.BigEndian.AppendUint16(b, uint16(r)))
 			}

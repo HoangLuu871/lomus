@@ -41,9 +41,12 @@ tasks:
       - "{{.ROOT_DIR}}/cmd/lomus-host/*.go"
       - "{{.ROOT_DIR}}/internal/session/*.go"
       - "{{.ROOT_DIR}}/internal/agents/*.go"
+      - "{{.ROOT_DIR}}/internal/hostlink/*.go"
+      - "{{.ROOT_DIR}}/internal/winpty/*.go"
       - "{{.ROOT_DIR}}/internal/helper/build/*.go"
     generates:
       - "{{.ROOT_DIR}}/internal/helper/dist/*.gz"
+      - "{{.ROOT_DIR}}/internal/helper/distwin/*.gz"
     cmds:
       - go generate ./internal/helper
 

@@ -97,13 +97,17 @@ func ParseProbe(out, mark string) Snapshot {
 		if json.Unmarshal([]byte(line), &i) != nil || !session.ValidID(i.ID) {
 			continue
 		}
-		s := Session{ID: i.ID, Name: i.Name, Attached: i.Attached, Path: i.Path}
-		if p := firstAgent(i.PID, procs, children, inSession); p != nil {
-			s.Agent = &Agent{Kind: p.kind, Status: Classify(i.Title, i.Screen), PID: p.pid, TTY: p.tty}
-		}
-		snap.Sessions = append(snap.Sessions, s)
+		snap.Sessions = append(snap.Sessions, describe(i, procs, children, inSession))
 	}
 	return snap
+}
+
+func describe(i session.Info, procs map[int]*proc, children map[int][]int, seen map[int]bool) Session {
+	s := Session{ID: i.ID, Name: i.Name, Attached: i.Attached, Path: i.Path}
+	if p := firstAgent(i.PID, procs, children, seen); p != nil {
+		s.Agent = &Agent{Kind: p.kind, Status: Classify(i.Title, i.Screen), PID: p.pid, TTY: p.tty}
+	}
+	return s
 }
 
 func parsePS(out string) (map[int]*proc, map[int][]int) {

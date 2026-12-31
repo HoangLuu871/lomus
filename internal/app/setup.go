@@ -20,6 +20,9 @@ const installTimeout = 3 * time.Minute // the helper is about 2 MB
 func ensureHelper(ctx context.Context, conn sshx.Link) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, installTimeout)
 	defer cancel()
+	if _, ok := conn.(*nativeLink); ok {
+		return ensureNativeHelper()
+	}
 	l, fast := conn.(*fastLink)
 	if fast && l.client() == nil {
 		if ok, err := l.start(ctx); ok || ctx.Err() != nil {

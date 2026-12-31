@@ -137,10 +137,8 @@ func (a *App) loadHosts() {
 		h.view.Name, h.view.Added = name, added
 		next = append(next, h)
 	}
-	if sshx.LocalSupported {
-		add(localName(), localTarget, false)
-		next[0].view.Local = true
-	}
+	add(localName(), localTarget, false)
+	next[0].view.Local = true
 	for _, s := range a.saved {
 		add(s.Name, s.Target, true)
 	}
@@ -423,6 +421,9 @@ func (a *App) pollUntilDead(ctx context.Context, h *host, conn sshx.Link, dead <
 }
 
 func probe(ctx context.Context, conn sshx.Link) (agents.Snapshot, error) {
+	if _, ok := conn.(*nativeLink); ok {
+		return nativeProbe()
+	}
 	mark := "lomus-" + randomHex(8)
 	out, err := conn.Script(ctx, agents.ProbeScript(mark))
 	if err != nil {
@@ -433,13 +434,18 @@ func probe(ctx context.Context, conn sshx.Link) (agents.Snapshot, error) {
 
 // followChanges polls the host as soon as its helper reports a change.
 func (a *App) followChanges(h *host, conn sshx.Link, dead <-chan struct{}) {
+	poke := func() {
+		select {
+		case h.poke <- struct{}{}:
+		default:
+		}
+	}
 	for {
-		_ = conn.Lines(`sh -c 'exec `+agents.Helper+` watch'`, func(string) {
-			select {
-			case h.poke <- struct{}{}:
-			default:
-			}
-		})
+		if _, ok := conn.(*nativeLink); ok {
+			_ = agents.Watch(dead, func() error { poke(); return nil })
+		} else {
+			_ = conn.Lines(`sh -c 'exec `+agents.Helper+` watch'`, func(string) { poke() })
+		}
 		select {
 		case <-dead:
 			return
@@ -510,6 +516,10 @@ func (a *App) helper(target string, args ...string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if native(target) {
+		defer a.refresh(target)
+		return nativeHelper(args...)
+	}
 	line := "exec " + agents.Helper
 	for _, s := range args {
 		line += " " + sshx.Quote(s)
@@ -523,7 +533,8 @@ func (a *App) helper(target string, args ...string) (string, error) {
 // pathSetup covers tools installed where non-login shells do not look.
 const pathSetup = `PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin"; export PATH` + "\n"
 
-// NewSession starts a session in dir and an agent in it. agent may be empty.
+// NewSession starts a session in dir and an agent in it. agent may be empty,
+// or one of Shells.
 // The agent is typed into the shell, so quitting it leaves a usable session behind.
 func (a *App) NewSession(target, name, dir, agent string) (string, error) {
 	if err := checkName(name); err != nil {
@@ -532,6 +543,9 @@ func (a *App) NewSession(target, name, dir, agent string) (string, error) {
 	switch agents.Kind(agent) {
 	case "", agents.Claude, agents.Codex, agents.Pi:
 	default:
+		if native(target) && isShell(agent) {
+			break
+		}
 		return "", fmt.Errorf("unknown agent %q", agent)
 	}
 	conn, err := a.live(target)
@@ -547,7 +561,9 @@ func (a *App) NewSession(target, name, dir, agent string) (string, error) {
 		h.setup, home = "", h.view.Snap.Home
 	}
 	a.mu.Unlock()
-	dir = strings.TrimSpace(dir)
+	if dir = strings.TrimSpace(dir); native(target) {
+		dir = nativePath(dir)
+	}
 	out, err := a.helper(target, "new", name, dir, agent)
 	if err != nil {
 		return "", err

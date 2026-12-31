@@ -10,7 +10,8 @@ import (
 	"strings"
 )
 
-func hideWindow(*exec.Cmd) {}
+// HideWindow is only needed on Windows.
+func HideWindow(*exec.Cmd) {}
 
 func dialAgent(path string) (net.Conn, error) {
 	if path == "" || path == "SSH_AUTH_SOCK" {

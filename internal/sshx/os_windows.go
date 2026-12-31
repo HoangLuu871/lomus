@@ -10,8 +10,8 @@ import (
 	"github.com/Microsoft/go-winio"
 )
 
-// hideWindow stops a console window flashing up for each child process.
-func hideWindow(c *exec.Cmd) { c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true} }
+// HideWindow stops a console window flashing up for each child process.
+func HideWindow(c *exec.Cmd) { c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true} }
 
 func dialAgent(path string) (net.Conn, error) {
 	if !strings.HasPrefix(path, `\\`) && !strings.HasPrefix(path, "//") {

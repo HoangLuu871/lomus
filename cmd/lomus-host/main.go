@@ -1,6 +1,5 @@
-//go:build unix
-
-// Command lomus-host is the helper Lomus puts on a host as ~/.lomus/bin/lomus.
+// Command lomus-host is the helper Lomus puts on a host as ~/.lomus/bin/lomus,
+// and on Windows itself as lomus.exe.
 // It keeps terminal sessions running after you disconnect.
 package main
 
@@ -10,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"time"
 
 	"lomus/internal/agents"
 	"lomus/internal/hostlink"
@@ -119,22 +117,5 @@ func list(asJSON bool) error {
 // stdin closes, which is how it learns that the connection has gone.
 func watch() error {
 	go func() { _, _ = io.Copy(io.Discard, os.Stdin); os.Exit(0) }()
-	last := ""
-	for {
-		all, err := session.List()
-		if err != nil {
-			return err
-		}
-		now := ""
-		for _, i := range all {
-			now += fmt.Sprintln(i.ID, i.Name, i.Path, i.Attached, agents.Classify(i.Title, i.Screen))
-		}
-		if now != last {
-			if _, err := fmt.Println("changed"); err != nil {
-				return err
-			}
-			last = now
-		}
-		time.Sleep(400 * time.Millisecond)
-	}
+	return agents.Watch(nil, func() error { _, err := fmt.Println("changed"); return err })
 }

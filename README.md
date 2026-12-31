@@ -40,7 +40,8 @@ needs you**.
   it. Lomus uploads it and types the path.
 - **Workspaces.** Keep each project's tabs and splits together, and open a workspace
   in its own window. They come back when you start Lomus again.
-- **This computer too.** Run sessions on your own Mac or Linux machine the same way.
+- **This computer too.** Run sessions on your own Mac, Windows or Linux machine the same
+  way. On Windows, choose PowerShell, Command Prompt or Git Bash.
 - **Made for slow links.** Output is compressed, and opening a folder takes about one
   round trip.
 
@@ -127,6 +128,9 @@ sessions, and you can use it from any other SSH client:
 Images and files you add to a session go to `~/.lomus/uploads`. To remove everything,
 end your sessions and delete `~/.lomus`.
 
+Sessions on your own computer use the same helper and folder. On Windows it is
+`.lomus\bin\lomus.exe` in your user folder, and needs Windows 10 1809 or later.
+
 ## Build from source
 
 Needs Go 1.26, Node 22 and the Wails CLI:
@@ -158,10 +162,12 @@ things without touching your own SSH setup.
 - `internal/sshx`: SSH config, sign-in, host keys, connections
 - `internal/agents`: finds agents and reads their state from the screen
 - `internal/session`: keeps terminals running on a server; one process per session,
-  serving a Unix socket in `/tmp/lomus-<uid>`
+  serving a Unix socket in `/tmp/lomus-<uid>`, or in `~/.lomus/run` on Windows
+- `internal/winpty`: terminals on Windows
 - `internal/hostlink`: one lasting conversation with the helper, for files and git
 - `cmd/lomus-host`: the helper; `internal/helper` embeds its builds
-- `internal/app`: what the window calls: hosts, sessions, terminals, files
+- `internal/app`: what the window calls: hosts, sessions, terminals, files. Work on a
+  host is done by sh scripts; `native.go` does the same for Windows, which has no sh
 - `frontend/src`: the window
 
 Agent states are read from on-screen text. When an agent changes its interface,

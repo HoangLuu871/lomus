@@ -39,6 +39,13 @@ func (a *App) GitStatus(target, dir string) (*GitStatus, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
 	defer cancel()
+	if native(target) {
+		out, err := nativeGitStatus(ctx, dir)
+		if err != nil {
+			return nil, err
+		}
+		return parseGitStatus(out), nil
+	}
 	out, err := conn.Script(ctx, pathSetup+`cd `+quotePath(dir)+` 2>/dev/null && command -v git >/dev/null 2>&1 || exit 0
 export GIT_OPTIONAL_LOCKS=0
 root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -n "$root" ] || exit 0
@@ -146,7 +153,7 @@ const (
 // GitDiff compares a file as it is now with the last commit. old is its former
 // path if it was renamed.
 func (a *App) GitDiff(target, file, old string) (*GitDiff, error) {
-	if !path.IsAbs(file) || old != "" && !path.IsAbs(old) {
+	if !isAbs(file) || old != "" && !isAbs(old) {
 		return nil, errors.New("bad path")
 	}
 	conn, err := a.live(target)
@@ -155,6 +162,13 @@ func (a *App) GitDiff(target, file, old string) (*GitDiff, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
 	defer cancel()
+	if native(target) {
+		out, err := nativeGitDiff(ctx, file, old)
+		if err != nil {
+			return nil, err
+		}
+		return parseDiff(out), nil
+	}
 	// A deleted file's folder may be gone too, so start from the nearest one left.
 	out, err := conn.Script(ctx, pathSetup+`f=`+sshx.Quote(file)+` o=`+sshx.Quote(old)+`
 d=${f%/*}; while [ -n "$d" ] && [ ! -d "$d" ]; do d=${d%/*}; done

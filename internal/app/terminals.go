@@ -69,6 +69,9 @@ func (a *App) OpenTerminal(id, target, sessionID string, cols, rows int) error {
 			how = "--packed"
 		}
 		cmd = `sh -c 'exec ` + agents.Helper + ` attach ` + how + ` ` + sessionID + `'`
+		if native(target) {
+			cmd = sessionID
+		}
 	}
 	s, in, out, err := conn.OpenPTY(cmd, max(cols, 2), max(rows, 2))
 	if err != nil {

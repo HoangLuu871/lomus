@@ -138,7 +138,7 @@ func list(dir string) reply {
 	if err != nil {
 		return failed(err)
 	}
-	r := reply{Path: dir, Entries: make([]Entry, 0, len(items))}
+	r := reply{Path: filepath.ToSlash(dir), Entries: make([]Entry, 0, len(items))}
 	for _, it := range items {
 		fi, err := os.Stat(filepath.Join(dir, it.Name())) // follows links
 		if err != nil {

@@ -5,6 +5,25 @@ import (
 	"testing"
 )
 
+func TestWindowsKind(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want Kind
+	}{
+		{[]string{"Claude.exe"}, Claude},
+		{[]string{"codex.exe", "resume"}, Codex},
+		{[]string{`node.exe`, `C:\Users\a b\npm\node_modules\@anthropic-ai\claude-code\cli.js`}, Claude},
+		{[]string{"node.exe", `C:\x\node_modules\@mariozechner\pi-coding-agent\dist\cli.js`}, Pi},
+		{[]string{"node.exe", "server.js"}, ""},
+		{[]string{"powershell.exe"}, ""},
+		{nil, ""},
+	} {
+		if got := windowsKind(c.args); got != c.want {
+			t.Errorf("%q: %q, want %q", c.args, got, c.want)
+		}
+	}
+}
+
 func TestParseProbe(t *testing.T) {
 	out := strings.Join([]string{
 		"motd noise",

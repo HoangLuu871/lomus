@@ -85,8 +85,11 @@ func (l *fastLink) Script(ctx context.Context, script string) (string, error) {
 // talkTo returns the conversation with a host, if there is one.
 func (a *App) talkTo(target string) *hostlink.Client {
 	if conn, err := a.live(target); err == nil {
-		if l, ok := conn.(*fastLink); ok {
+		switch l := conn.(type) {
+		case *fastLink:
 			return l.client()
+		case *nativeLink:
+			return l.talk
 		}
 	}
 	return nil

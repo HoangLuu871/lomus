@@ -82,7 +82,7 @@ func remotePath(c *sftp.Client, p string) (string, error) {
 	case strings.HasPrefix(p, "~/"):
 		p = "./" + p[2:]
 	}
-	return c.RealPath(p)
+	return c.RealPath(sftpPath(p))
 }
 
 // quotePath makes a path one sh word, with "~" as the home folder.
@@ -98,6 +98,11 @@ func quotePath(p string) string {
 
 // ListFiles lists a folder, folders first.
 func (a *App) ListFiles(target, dir string) (*Listing, error) {
+	if native(target) {
+		if dir = nativePath(dir); dir == "/" {
+			return drives(), nil
+		}
+	}
 	if t := a.talkTo(target); t != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
 		defer cancel()
@@ -105,7 +110,7 @@ func (a *App) ListFiles(target, dir string) (*Listing, error) {
 		if err == nil {
 			l := &Listing{Path: real, Entries: make([]FileEntry, len(items))}
 			for i, e := range items {
-				l.Entries[i] = FileEntry{e.Name, path.Join(real, e.Name), e.Dir, e.Size, e.Modified}
+				l.Entries[i] = FileEntry{e.Name, join(real, e.Name), e.Dir, e.Size, e.Modified}
 			}
 			l.sort()
 			return l, nil
@@ -126,11 +131,14 @@ func (a *App) ListFiles(target, dir string) (*Listing, error) {
 	if err != nil {
 		return nil, friendly(dir, err)
 	}
+	if native(target) {
+		dir = nativePath(dir)
+	}
 	l := &Listing{Path: dir, Entries: make([]FileEntry, 0, len(infos))}
 	for _, fi := range infos {
-		p := path.Join(dir, fi.Name())
+		p := join(dir, fi.Name())
 		if fi.Mode()&os.ModeSymlink != 0 {
-			if t, err := c.Stat(p); err == nil {
+			if t, err := c.Stat(sftpPath(p)); err == nil {
 				l.Entries = append(l.Entries, FileEntry{fi.Name(), p, t.IsDir(), t.Size(), t.ModTime().Unix()})
 				continue
 			}
@@ -163,6 +171,9 @@ func (a *App) FindFiles(target, dir, query string) ([]FileEntry, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
+	if native(target) {
+		return nativeFind(ctx, dir, strings.ToLower("*"+pattern+"*"))
+	}
 	// The trailing slash follows a symlinked folder. "d " / "f " tell folders from files.
 	out, err := conn.Script(ctx, fmt.Sprintf(`cd %s && pwd -P || exit 1
 find . \( -name node_modules -o -name .git -o -name .venv -o -name __pycache__ \) -prune -o -iname %s \( -type d -exec printf 'd %%s\n' {} \; -o -exec printf 'f %%s\n' {} \; \) 2>/dev/null | head -n %d
@@ -204,9 +215,10 @@ func (a *App) ReadFile(target, p string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	name, p := p, sftpPath(p)
 	fi, err := c.Stat(p)
 	if err != nil {
-		return nil, friendly(p, err)
+		return nil, friendly(name, err)
 	}
 	if !fi.Mode().IsRegular() {
 		return nil, fmt.Errorf("%s is not a regular file", path.Base(p))
@@ -216,7 +228,7 @@ func (a *App) ReadFile(target, p string) ([]byte, error) {
 	}
 	f, err := c.Open(p)
 	if err != nil {
-		return nil, friendly(p, err)
+		return nil, friendly(name, err)
 	}
 	defer f.Close()
 	var b bytes.Buffer
@@ -274,7 +286,7 @@ func (a *App) upload(target, dir, name string, r io.Reader) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if dir == "" {
+	if dir = sftpPath(dir); dir == "" {
 		home, err := c.RealPath(".")
 		if err != nil {
 			return "", err
@@ -309,6 +321,9 @@ func (a *App) upload(target, dir, name string, r io.Reader) (string, error) {
 		_ = c.Remove(dest)
 		return "", fmt.Errorf("upload failed: %w", err)
 	}
+	if native(target) {
+		dest = nativePath(dest)
+	}
 	return dest, nil
 }
 
@@ -318,7 +333,7 @@ func (a *App) downloadTo(target, remote, local string) error {
 	if err != nil {
 		return err
 	}
-	src, err := c.Open(remote)
+	src, err := c.Open(sftpPath(remote))
 	if err != nil {
 		return friendly(remote, err)
 	}
