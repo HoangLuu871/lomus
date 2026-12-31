@@ -1,6 +1,7 @@
 import { Events } from "@wailsio/runtime";
 import * as Go from "../bindings/lomus/internal/app/app";
-import { attempt, h, isMac } from "./ui";
+import { attempt, form, h, isMac } from "./ui";
+import * as tabs from "./tabs";
 import { settingsRow } from "./updates";
 
 const ZOOMS = [70, 80, 90, 100, 110, 125, 150, 175, 200];
@@ -38,6 +39,23 @@ export function zoom(step: number) {
   change({ zoom: step === 0 ? 100 : next ?? settings.zoom });
 }
 
+/** Loads the window again. Hosts stay connected, and tabs come back. */
+async function reload() {
+  const go = async () => {
+    await tabs.save();
+    if (timer) await Go.SaveSettings({ ...settings });
+    await tabs.detachAll();
+    const q = new URLSearchParams(location.search);
+    q.set("workspace", tabs.spaceId());
+    location.search = q.toString();
+    if (location.search === `?${q}`) location.reload();
+  };
+  const shells = tabs.allPlainShells();
+  if (!shells) return void attempt(go());
+  await form({ title: "Reload Lomus?", action: "Reload", submit: go,
+    text: `Sessions keep running. ${shells === 1 ? "The plain shell in this window is" : `The ${shells} plain shells in this window are`} not a saved session and will end.` });
+}
+
 export function openSettings() {
   const row = (label: string, hint: string, show: () => string, step: (n: number) => void) => {
     const value = h("output", {}, show());
@@ -56,6 +74,8 @@ export function openSettings() {
     row("Terminal text", "Size before zoom.", () => `${settings.termSize} px`,
       (n) => change({ termSize: n === 0 ? 13 : Math.min(28, Math.max(8, settings.termSize + n)) })),
     h("label", { className: "setting" }, h("div", {}, h("span", {}, "Show workspaces"), h("small", {}, "At the bottom left of the window.")), workspaces),
+    h("div", { className: "setting" }, h("div", {}, h("span", {}, "Reload Lomus"), h("small", {}, "If something looks stuck. Sessions keep running.")),
+      h("button", { type: "button", onclick: () => void reload() }, "Reload")),
     updates.row,
     h("div", { className: "form-actions" }, h("button", { className: "primary", onclick: () => dialog.close() }, "Done")));
   const update = () => onChange.forEach((f) => f());

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/url"
 	"path"
+	"path/filepath"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -23,9 +24,10 @@ func (a *App) PickFiles(title string) ([]string, error) {
 	return application.Get().Dialog.OpenFile().SetTitle(title).CanChooseFiles(true).PromptForMultipleSelection()
 }
 
-// PickFolder shows the system folder picker.
+// PickFolder shows the system folder picker. The path is written with "/".
 func (a *App) PickFolder(title string) (string, error) {
-	return application.Get().Dialog.OpenFile().SetTitle(title).CanChooseDirectories(true).CanChooseFiles(false).CanCreateDirectories(true).PromptForSingleSelection()
+	p, err := application.Get().Dialog.OpenFile().SetTitle(title).CanChooseDirectories(true).CanChooseFiles(false).CanCreateDirectories(true).PromptForSingleSelection()
+	return filepath.ToSlash(p), err
 }
 
 // OpenLink opens a web link in the default browser.

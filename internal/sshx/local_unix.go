@@ -25,9 +25,6 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// LocalSupported says whether sessions can run on this computer itself.
-const LocalSupported = true
-
 // Local runs things on this computer the way Conn does on a host.
 type Local struct {
 	ctx    context.Context

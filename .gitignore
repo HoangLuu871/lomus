@@ -5,7 +5,7 @@ frontend/dist
 frontend/node_modules
 frontend/bindings
 *.syso
-internal/helper/dist/*.gz
+internal/helper/dist*/*.gz
 build/linux/*.desktop
 build/linux/appimage/build
 .DS_Store

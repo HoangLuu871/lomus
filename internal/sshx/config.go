@@ -143,7 +143,7 @@ func Resolve(ctx context.Context, configFile, target string) (*Resolved, error) 
 		args = append([]string{"-F", configFile}, args...)
 	}
 	cmd := exec.CommandContext(ctx, "ssh", args...)
-	hideWindow(cmd)
+	HideWindow(cmd)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

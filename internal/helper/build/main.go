@@ -19,7 +19,7 @@ func main() {
 	}
 	defer os.RemoveAll(tmp)
 	var wg sync.WaitGroup
-	for _, t := range [][2]string{{"linux", "amd64"}, {"linux", "arm64"}, {"darwin", "amd64"}, {"darwin", "arm64"}} {
+	for _, t := range [][2]string{{"linux", "amd64"}, {"linux", "arm64"}, {"darwin", "amd64"}, {"darwin", "arm64"}, {"windows", "amd64"}, {"windows", "arm64"}} {
 		wg.Go(func() {
 			name := "lomus-" + t[0] + "-" + t[1]
 			out := filepath.Join(tmp, name)
@@ -37,7 +37,11 @@ func main() {
 			w, _ := gzip.NewWriterLevel(&z, gzip.BestCompression)
 			_, _ = w.Write(b)
 			_ = w.Close()
-			if err := os.WriteFile(filepath.Join("dist", name+".gz"), z.Bytes(), 0o644); err != nil {
+			dir := "dist"
+			if t[0] == "windows" {
+				dir = "distwin"
+			}
+			if err := os.WriteFile(filepath.Join(dir, name+".gz"), z.Bytes(), 0o644); err != nil {
 				log.Fatal(err)
 			}
 		})

@@ -43,7 +43,7 @@ const remember = (t: string, asked: string, l: Listing) => {
 panel.append(
   h("header", {}, title,
     iconButton("shell", "New session here", () => { if (target) void newSession(target, dir); }),
-    iconButton("up", "Parent folder", () => void go(dir.replace(/\/[^/]*\/?$/, "") || "/")),
+    iconButton("up", "Parent folder", () => void go(parentOf(dir))),
     iconButton("refresh", "Refresh", () => void load()),
     iconButton("plus", "Upload files here", async () => {
       const paths = await attempt(Go.PickFiles(`Upload to ${dir}`));
@@ -53,6 +53,9 @@ panel.append(
   pathInput, search, gitBar, list);
 
 let onToggle = () => {};
+
+/** The folder above. On Windows, "/" holds the drives. */
+const parentOf = (d: string) => (/^[A-Za-z]:\/?$/.test(d) ? "/" : d.replace(/\/[^/]*\/?$/, "") || "/");
 
 export function setup(changed: () => void) {
   onToggle = changed;
@@ -262,7 +265,8 @@ function row(f: FileEntry, inChanges = false): HTMLElement {
 export function sendPath(t: string, path: string) {
   const tab = terminalFor(t);
   if (!tab?.term) return toast("Open a session on this host first.");
-  tab.term.insert(/^[\w@%+=:,./-]+$/.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`);
+  if (host(t)?.snap.os === "Windows") void attempt(Go.UploadLocal(t, "", [path])).then((p) => { if (p?.length) tab.term!.insert(p[0]); }); // only quotes it
+  else tab.term.insert(/^[\w@%+=:,./-]+$/.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`);
   toast("Path added to the session");
 }
 

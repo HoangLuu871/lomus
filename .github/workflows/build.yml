@@ -25,9 +25,19 @@ jobs:
       - run: go vet ./internal/... ./cmd/...
       - run: LOMUS_SSH_TEST=1 go test -race ./internal/...
 
+  test-windows: # sessions on Windows itself
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: go generate ./internal/helper
+      - run: go vet ./internal/... ./cmd/...
+      - run: go test ./internal/...
+
   package: # slow, and Mac minutes are dear: for version tags, or when started by hand
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-    needs: test
+    needs: [test, test-windows]
     strategy:
       fail-fast: false
       matrix:

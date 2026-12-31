@@ -125,7 +125,9 @@ func (s *settings) remember(target, dir, home string) {
 // SuggestFolders completes a folder being typed: recent ones that match, then
 // what is really on the host.
 func (a *App) SuggestFolders(target, typed string) []string {
-	typed = strings.TrimSpace(typed)
+	if typed = strings.TrimSpace(typed); native(target) {
+		typed = nativePath(typed)
+	}
 	if typed == "" || typed == "~" {
 		typed = "~/"
 	}
