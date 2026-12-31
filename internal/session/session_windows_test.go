@@ -125,7 +125,12 @@ func TestAttachDetach(t *testing.T) {
 	id := start(t, "life", "echo auto-$(1+1)")
 	onScreen(t, id, "auto-2")
 
-	folder := filepath.Join(t.TempDir(), "a b é")
+	// The shell reports the long form of a short path, such as RUNNER~1.
+	tmp, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.Join(tmp, "a b é")
 	if err := os.Mkdir(folder, 0o700); err != nil {
 		t.Fatal(err)
 	}
